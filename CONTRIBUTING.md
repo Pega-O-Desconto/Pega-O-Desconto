@@ -30,6 +30,8 @@ All three must pass. If you changed layout or copy, review the screenshots in `d
 - **Translations and copy fixes.** Portuguese is the source language; English lives in `landing/js/i18n.js`. See [docs/I18N.md](docs/I18N.md).
 - **Accessibility fixes.** Keyboard navigation, focus states, contrast, semantic landmarks, `prefers-reduced-motion`.
 - **Curated deal sources.** Every entry in `landing/deals.json` must link to an official store page. Never add scraped prices, affiliate redirects or invented promotions.
+  Each store needs a unique non-empty string `id`, a `name` and `kind`, a non-empty array of text `tags`, an `accent` in `#RRGGBB` form, an official HTTPS `url` and a `domain` matching its host or parent domain (for example, `example.org` for `www.example.org`).
+  Each deal needs its own unique `id`, a `store` matching a store ID, an HTTPS `url` and a `date` in `YYYY-MM-DD` format. Keep price fields out of deals, including nested objects and arrays.
 - **Performance and correctness.** Smaller CSS, fewer bytes, safer DOM code.
 
 ## What we do not accept
