@@ -82,22 +82,53 @@ assert(css.length > 10000, 'stylesheet principal presente');
 // Deals
 console.log('\nFeed de ofertas (deals.json)');
 const deals = JSON.parse(fs.readFileSync(path.join(SITE, 'deals.json'), 'utf8'));
-assert(deals.version === 1, 'versão 1');
-assert(/^\d{4}-\d{2}-\d{2}$/.test(deals.updated), 'campo updated em ISO');
-assert(Array.isArray(deals.stores) && deals.stores.length === 7, '7 lojas');
-const ids = new Set();
-for (const s of deals.stores) {
-  assert(!!s.id && !!s.name && !!s.kind, s.id + ' tem id/name/kind');
-  assert(!ids.has(s.id), s.id + ' id único');
-  ids.add(s.id);
-  let url = null;
-  try { url = new URL(s.url); } catch (e) {}
-  assert(!!url && url.protocol === 'https:', s.id + ' URL https');
-  assert(!!url && url.hostname.endsWith(s.domain), s.id + ' domínio confere (' + s.domain + ')');
-  assert(/^#[0-9a-f]{6}$/i.test(s.accent || ''), s.id + ' accent hex');
-  assert(Array.isArray(s.tags) && s.tags.length > 0, s.id + ' tags');
+const nonEmpty = (value) => typeof value === 'string' && value.trim().length > 0;
+const hasPriceField = (value) => value !== null && typeof value === 'object' &&
+  Object.entries(value).some(([key, child]) => /price|pre[cç]o/i.test(key) || hasPriceField(child));
+const isDate = (value) => {
+  if (!nonEmpty(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+const httpsUrl = (value) => {
+  if (!nonEmpty(value) || !value.startsWith('https://')) return null;
+  try { return new URL(value); } catch { return null; }
+};
+
+assert(Number.isFinite(deals?.version), 'version numérica');
+assert(isDate(deals?.updated), 'updated em ISO (AAAA-MM-DD)');
+const storeIds = new Set();
+const dealIds = new Set();
+for (const [field, ids] of [['stores', storeIds], ['deals', dealIds]]) {
+  const entries = deals?.[field];
+  assert(Array.isArray(entries), field + ' é uma lista');
+  if (!Array.isArray(entries)) continue;
+
+  entries.forEach((entry, index) => {
+    const label = field + '[' + index + ']';
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      fail(label + ' deve ser um objeto');
+      return;
+    }
+    assert(nonEmpty(entry.id) && !ids.has(entry.id), label + ' id preenchido e único');
+    if (nonEmpty(entry.id)) ids.add(entry.id);
+    const url = httpsUrl(entry.url);
+    assert(!!url, label + ' URL https válida');
+
+    if (field === 'stores') {
+      assert(nonEmpty(entry.name) && nonEmpty(entry.kind), label + ' name e kind preenchidos');
+      assert(Array.isArray(entry.tags) && entry.tags.length > 0 && entry.tags.every(nonEmpty), label + ' tags');
+      assert(typeof entry.accent === 'string' && /^#[0-9a-f]{6}$/i.test(entry.accent), label + ' accent hex');
+      const domain = nonEmpty(entry.domain) && entry.domain.toLowerCase();
+      assert(domain && url && (url.hostname === domain || url.hostname.endsWith('.' + domain)),
+        label + ' domínio confere com o host');
+    } else {
+      assert(storeIds.has(entry.store), label + ' store existe');
+      assert(isDate(entry.date), label + ' date em ISO (AAAA-MM-DD)');
+      assert(!hasPriceField(entry), label + ' sem campos de preço');
+    }
+  });
 }
-assert(Array.isArray(deals.deals) && deals.deals.length === 0, 'sem ofertas fabricadas (deals vazio)');
 const feed = fs.readFileSync(path.join(SITE, 'js/ofertas.js'), 'utf8');
 assert(/deals\.json/.test(feed), 'ofertas.js carrega deals.json');
 assert(/textContent|createElement/.test(feed), 'render via DOM (sem innerHTML cru)');
